@@ -1,0 +1,15 @@
+{
+    "name": "@cex/orderbook",
+    "module": "index.ts",
+    "type": "module",
+    "private": true,
+    "dependencies":{
+        "@cex/common": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/bun": "latest"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    }
+}

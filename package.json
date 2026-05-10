@@ -1,9 +1,11 @@
 {
   "name": "cex",
-  "type": "module",
-  "private": true,
   "workspaces": ["packages/*"],
-  "scripts":{
-      "dev": "bun run --filter @cex/backend dev"
+  "scripts": {
+    "dev": "bun run --filter @cex/backend dev"
+  },
+  "dependencies": {
+    "@types/redis": "^4.0.11",
+    "redis": "^5.12.1"
   }
 }
