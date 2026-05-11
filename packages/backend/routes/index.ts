@@ -1,125 +1,24 @@
 import express from "express";
-import { BALANCES, STOCKS, USERS } from "../data";
-import {makeOrderZod,userCreateZod,type makeOrder} from "@cex/common/zod";
-import { hashPassword,verifyPassword } from "../utils/hash";
-import { getToken, verifyToken } from "../utils/token";
+import type { Request, Response } from "express";
+import { orderType as orderTypeEnum, stocksAvailable, orderSide as orderSideEnum } from "@cex/common/schemas";
+import { BALANCES, STOCKS, type stockBalance } from "../data";
+import { makeOrderZod } from "@cex/common/zod";
+import  redis from "redis";
+import { REDIS_URL } from "../utils/config";
+import { orderQueueName } from "../utils/variables";
+import { authMiddleware } from "./auth";
+
+const orderQueue = redis.createClient({
+   url: REDIS_URL
+});
+orderQueue.connect();
 
 const app = express();
 app.use(express.json());
 
-// --- Auth ---
-app.post("/signup", async (req, res) => {
-    const result = userCreateZod.safeParse(req.body);
-    if(!result.success){
-        res.status(400).json({
-            error:result.error.message
-        })
-        return;
-    }
+app.use(authMiddleware).post("/order",async (req:Request, res:Response) => {
+    const {userId} = req.user;
 
-    const {username,password} = result.data;
-
-    if(USERS.has(username)){
-        res.status(400).json({
-            error:"Username taken"
-        })
-        return;
-    }
-
-    const hashedPassword = await hashPassword(password);
-    const userId = crypto.randomUUID();
-
-    USERS.set(username,{
-        username,
-        hashedPassword,
-        userId
-    })
-
-    // TODO: add to DB
-
-    // Give 20 INR at start for free
-    BALANCES.set(userId,new Map());
-    BALANCES.get(userId)?.set("INR",{
-        balance:20,
-        locked:0
-    })
-
-    console.log(`User ${username} create with id ${userId} balance ${BALANCES.get(userId)}`)
-
-    const token = getToken({
-        username,
-        userId
-    })
-
-    res.send({
-        token
-    })
-    return;
-});
-
-app.post("/login", (req, res) => {
-    
-    const result = userCreateZod.safeParse(req.body);
-    if(!result.success){
-        res.status(400).json({
-            error:result.error.message
-        })
-        return;
-    }
-
-    const {username,password} = result.data;
-
-    // Verify user
-
-    if(!USERS.has(username)){
-        res.status(404).json({
-            error:"User not found"
-        })
-        return;
-    }
-
-    const isPasswordOk = verifyPassword(password, USERS.get(username)?.hashedPassword);
-    if(!isPasswordOk){
-        res.status(400).json({
-            error:"Wrong password"
-        })
-    }
-
-    const userId = USERS.get(username)?.userId as string;
-
-    console.log(`User ${username} logged in with id ${userId} balance ${BALANCES.get(userId)}`)
-
-    const token = getToken({
-        username,
-        userId
-    })
-
-    res.send({
-        token
-    })
-
-});
-
-// --- Orders ---
-app.post("/order", (req, res) => {
-    // Get userId and name from token
-    const token = req.headers.authorization?.split(" ")[1];
-    if(!token){
-        res.status(401).json({
-            error:"Unauthorized"
-        })
-        return;
-    }
-    
-    const isTokenOk = verifyToken(token as string);
-    if(!isTokenOk){
-        res.status(401).json({
-            error:"Unauthorized"
-        })
-        return;
-    }
-
-    const {username,userId} = isTokenOk;
     const result = makeOrderZod.safeParse(req.body);
     if(!result.success){
         res.status(400).json({
@@ -129,7 +28,8 @@ app.post("/order", (req, res) => {
     }
     
     // Get data
-    const {quantity,price,stock,orderSide,orderType} = result.data;
+    const {stock,orderSide,orderType} = result.data;
+    let {quantity,price} = result.data;
     const orderId = crypto.randomUUID();
     
     // Does stock exist?
@@ -139,11 +39,194 @@ app.post("/order", (req, res) => {
         })
         return;
     }
-    // Validate the order here and handle logic in cpp
+
+    /*
+    * Limit order must have both quantity and price
+    * Market order must have either quantity or price
+    */
+
+    if(orderType == orderTypeEnum.LIMIT && (quantity == undefined || price == undefined )){
+        res.status(400)
+        .send({
+            error:"Limit order must have quantity and price both."
+        })
+        return
+    }
+    if(orderType == orderTypeEnum.MARKET && (quantity == undefined 
+    && price == undefined)){
+        res.status(400)
+        .send({
+            error:"Market order must have eith quanityt "
+        })
+        return
+    }
+
+    /*
+     *  Check for locks
+     *
+     * Then put locks
+     *  In case of Limit order remove max spend from balance and add to log
+     *  In case of Market order -> 
+     *  -> if quantity is given -> sieze the whole price, since we don't know
+     *  the money what is going to be spent
+     *  -> if price is given -> just remove from balance and add to log
+     *  and we can't know in advance the max spend
+     *
+    */
+
+    let resolve!:(value: boolean) => void;
+    let stocksBalance = BALANCES.get(userId);
+    if(stocksBalance == undefined){
+        throw new Error("User doesn't exist");
+    }
+
+    /*
+     *
+     *  BID
+     *
+    */
+    // In case of Bid lock the INR, since that is being spent
+    if(orderSide == orderSideEnum.BID){
+        // Lock and release now if Limit
+        let stockBalance = stocksBalance.get(stocksAvailable.INR);
+        if(stockBalance == undefined){
+            throw new Error("No INR Present");
+        }
+        stockBalance = stockBalance;
+
+        // Lock and process
+        stockBalance.isLocked = new Promise((resolve) => {
+            resolve = resolve;
+        })
+
+        /*
+         *  LIMIT
+        */
+        if(orderType == orderTypeEnum.LIMIT){
+            // Check balance
+            quantity = quantity as number;
+            price = price as number;
+            if(stockBalance.balance < quantity*price){
+                res.status(400).send({
+                    error:"Not enough balance"
+                })
+                resolve(true);
+                return;
+            }
+
+            const potentialSpent = quantity*price;
+            stockBalance.balance -= potentialSpent;
+            stockBalance.lockedBalance += potentialSpent;
+
+            // Remove lock at the end
+            resolve(true);
+            stockBalance.isLocked = null;
+        }
+        // Lock for the whole transaction if Market Order
+        /*
+         *  MARKET
+        */
+        else{
+            // If Price is givein subtract it now and release lock
+            if(price != undefined){
+
+                // Check balance
+                price = price as number;
+                if(stockBalance.balance < price){
+                    res.status(400).send({
+                        error:"Not enough balance"
+                    })
+                }
+
+                stockBalance.balance -= price;
+                stockBalance.lockedBalance += price;
+                // Remove lock at the end
+                resolve(true);
+                stockBalance.isLocked = null;
+            }
+            // If quantity is given then don't release the lock
+            else{
+                // send to order book now then release
+            }
+        }
 
 
-    // user cpp socket to make order and then get back transaction details
-    
+    /*
+     *
+     *  ASK
+     *
+    */
+    // In case of Ask lock the stock since that is being spent
+    }else{
+        let stockBalance = stocksBalance.get(stock);
+        if(stockBalance == undefined){
+            throw new Error("Stock doesn't exist");
+        }
+
+        // Await the lock
+        if(stockBalance.isLocked != null){
+            await stockBalance.isLocked;
+        }
+
+        // Put the lock
+        stockBalance.isLocked = new Promise((resolve) => {
+            resolve = resolve;
+        })
+
+        /*
+         *  LIMIT
+        */
+        if(orderType == orderTypeEnum.LIMIT){
+
+            // Check balance
+            quantity = quantity as number;
+            price = price as number;
+            if(stockBalance.balance < quantity){
+                res.status(400).send({
+                    error:"Not enough stocks"
+                })
+                resolve(true);
+                return;
+            }
+
+            stockBalance.balance -= quantity;
+            stockBalance.lockedBalance += quantity;
+
+            // Remove lock at the end
+            resolve(true);
+            stockBalance.isLocked = null;
+        }
+        // Lock for the whole transaction if Market Order
+        /*
+         *  MARKET
+        */
+        else{
+            // If Quantity is givein subtract it now and release lock
+            if(quantity != undefined){
+
+                // Check balance
+                quantity = quantity as number;
+                if(stockBalance.balance < quantity){
+                    res.status(400).send({
+                        error:"Not enough balance"
+                    })
+                }
+
+                stockBalance.balance -= quantity;
+                stockBalance.lockedBalance += quantity;
+                // Remove lock at the end
+                resolve(true);
+                stockBalance.isLocked = null;
+            }
+            // If price is given then don't release the lock
+            else{
+                // send to order book now then release
+            }
+        }
+    }
+
+    // After validating the order send it to queue to be processed by engine.
+    orderQueue.lPush(orderQueueName,JSON.stringify({...result.data,orderId}));
 
 
   // body: { userId, side: "BUY"|"SELL", type: "LIMIT"|"MARKET", symbol, price?, qty }

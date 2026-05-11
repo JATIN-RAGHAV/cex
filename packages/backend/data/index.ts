@@ -1,28 +1,37 @@
-import type { User,Order } from "@cex/common/schemas";
+import { type User,type Order,stocksAvailable } from "@cex/common/schemas";
 
+
+// balance for an individual stock
 export interface stockBalance{
-    balance: Number;
-    locked: Number;
+    balance: number;
+    lockedBalance: number;
+    isLocked: Promise<boolean> | null;
 }
 
-export type stockMap = Map<string,stockBalance>;
+// Key is the name of the stock
+export type stocksBalance = Map<stocksAvailable,stockBalance>;
 
 export let USERS:Map<string,User> = new Map();
 
 export const STOCKS = new Map([
-    ["AXIS",{
+    [stocksAvailable.BTC,{
         id: 1,
-        title: "AXIS BANK",
+        title: "Bitcoin",
     }],
 
-    ["HDFC",{
+    [stocksAvailable.ETH,{
         id: 2,
-        title: "HDFC BANK",
+        title: "Etherium",
     }],
 
-    ["TATA",{
+    [stocksAvailable.SOL,{
         id: 3,
-        title: "TATA Steel",
+        title: "Solana",
+    }],
+
+    [stocksAvailable.INR,{
+        id: 4,
+        title: "Indian Ruppia",
     }]
 ]);
 
@@ -30,7 +39,8 @@ export const ORDERS:Map<Number,Order>= new Map(); // key is the price
 // 
 
 export const FILLS = [];
-export const BALANCES:Map<string,stockMap> = new Map(); // { userId: { INR: {available, locked}, AXIS: {available, locked}, ... } }
+// Key is userId
+export const BALANCES:Map<string,stocksBalance> = new Map(); // { userId: { INR: {available, locked}, AXIS: {available, locked}, ... } }
 export const ORDERBOOK = {
   AXIS: { bids: {}, asks: {} },
   HDFC: { bids: {}, asks: {} },

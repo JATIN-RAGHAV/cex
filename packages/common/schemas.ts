@@ -1,12 +1,12 @@
 export interface User{
-    username: String;
-    hashedPassword: String;
-    userId: String;
+    username: string;
+    hashedPassword: string;
+    userId: string;
 }
 
 export enum orderSide{
-    BUY = "BUY",
-    SELL = "SELL"
+    ASK = "ASK",
+    BID = "BID"
 }
 
 export enum orderType{
@@ -14,10 +14,16 @@ export enum orderType{
     LIMIT = "LIMIT"
 }
 
+export enum stocksAvailable{
+    BTC = "BTC",
+    ETH = "ETH",
+    SOL = "SOL",
+    INR = "INR"
+}
 
 export interface Order{
-    userId: String;
-    orderId: String;
+    userId: string;
+    orderId: string;
     quantity: Number;
     price: Number;
     stock: string;
