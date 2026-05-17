@@ -2,9 +2,10 @@
   "name": "cex",
   "workspaces": ["packages/*"],
   "scripts": {
-    "dev": "bun run --filter @cex/backend dev"
+    "dev": "NODE_ENV=development bun run --env-file=.env.development --filter '*' dev"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
     "@types/redis": "^4.0.11",
     "redis": "^5.12.1"
   }

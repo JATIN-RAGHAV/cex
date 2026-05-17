@@ -1,3 +1,5 @@
+import type { makeOrder } from "./zod";
+
 export interface User{
     username: string;
     hashedPassword: string;
@@ -29,4 +31,24 @@ export interface Order{
     stock: string;
     orderSide: orderSide;
     orderType: orderType;
+}
+
+export interface fill{
+    orderId: string;
+    totalFilledQuantity: number;
+    prices: {
+        price:number,
+        quantity:number
+    }[]
+}
+
+export interface orderResponse{
+    error:boolean,
+    fill:fill,
+    cancelled:number
+}
+
+export interface orderQueueItem extends makeOrder{
+    orderId:string,
+    filledQueueName:string
 }

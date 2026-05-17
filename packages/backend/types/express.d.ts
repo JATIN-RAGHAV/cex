@@ -1,13 +1,13 @@
+import "express";
+
 // types/express.d.ts
 declare global {
   namespace Express {
     interface Request {
       user: {
-        userId: string;
+        userId: number;
         username: string;
       };
     }
   }
 }
-
-export {}; // makes this a module, required for declaration merging to work

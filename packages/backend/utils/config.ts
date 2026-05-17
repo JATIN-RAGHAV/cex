@@ -1,9 +1,16 @@
-export const jwt_secret = process.env.JWT_SECRET;
-if(jwt_secret === undefined){
+const jwt_secret_env = process.env.JWT_SECRET;
+if(jwt_secret_env  === undefined){
     throw new Error('JWT_SECRET is not defined');
 }
+const jwt_secret = jwt_secret_env as string;
 
-export const REDIS_URL = process.env.REDIS_URL;
-if(REDIS_URL === undefined){
-    throw new Error('REDIS_URL is not defined');
+const DATABASE_URL_ENV = process.env.DATABASE_URL;
+if(DATABASE_URL_ENV === undefined){
+    throw new Error('DATABASE_URL is not defined');
+}
+const DATABASE_URL = DATABASE_URL_ENV as string;
+
+export {
+    DATABASE_URL,
+    jwt_secret,
 }
