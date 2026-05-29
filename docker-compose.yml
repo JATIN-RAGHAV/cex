@@ -1,3 +1,6 @@
+volumes:
+  postgres-data:
+
 services:
   redis:
     image: "redis:alpine"
@@ -14,8 +17,6 @@ services:
       POSTGRES_USER: "postgres"
       POSTGRES_PASSWORD: "postgres"
       POSTGRES_DB: "cex"
-#     volumes:
-#       - "postgres-data:/var/lib/postgresql/data"
-#
-# volumes:
-#   postgres-data:
+    volumes:
+      - postgres-data:/var/lib/postgresql
+

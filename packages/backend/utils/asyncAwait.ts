@@ -1,51 +1,65 @@
-import { stocksAvailable, type fill } from "@cex/common/schemas";
+import { type spotFills } from "@cex/common/schemas";
 import { orderCompleteQueueReader } from "../data/redis";
-import { filledQueueName } from "./variables";
-import { prisma } from "../data/prisma";
-import { BALANCES } from "../data";
+import { perpFilledQueueName, spotFilledQueueName } from "./variables";
 
-let ordersResolve = new Map<string,(value:fill) => void>();
+let ordersResolve = new Map<number,(value:spotFills) => void>();
+let positionsResolve = new Map<number,(value:boolean) => void>();
 
-export const waitForOrderCompletition = (orderId: string):Promise<fill> => {
-    const promise = new Promise<fill>(res => {
-        ordersResolve.set(orderId, res);
-    })
-    return promise;
-}
+/*
+ * We need two seperate queue readers since the response for
+ * Spot and Perp is gonna be different.
+ *
+*/
 
-const queueReader = async () => {
-    const result = await orderCompleteQueueReader.rPop(filledQueueName);
+const spotQueueReader = async () => {
+    const result = await orderCompleteQueueReader.rPop(spotFilledQueueName);
     if(result != null){
-        // If result not null then we assume it has the type of fill
-        const parsedResult = JSON.parse(result) as fill;
+        /* If result not null then we assume it has the type of spotFills */
+        const parsedResult = JSON.parse(result) as spotFills;
+
         const resolve = ordersResolve.get(parsedResult.orderId);
         if(resolve != null){
             resolve(parsedResult);
         }
     }
-    queueReader();
+    spotQueueReader();
 }
 
-queueReader();
+const perpQueueReader = async () => {
+    const result = await orderCompleteQueueReader.rPop(perpFilledQueueName);
+    if(result != null){
+        /* 
+         * If result not null then we assume it has the type of fill
+         * td: make an interface for the response by Liquidation Engine
+         * td: parse this with positions and fills for perps and return 
+        */
 
-export const updateInMemoryBalanceOnStartup = async () => {
-    const stockBalances = await prisma.stockBalance.findMany();
-    for(const stock of stockBalances){
-        if(BALANCES.has(stock.userId)){
-            BALANCES.get(stock.userId)?.set(stock.stockName as stocksAvailable,{
-                balance:stock.balance,
-                lockedBalance:0,
-                isLocked: null
-            });
-        }else{
-            BALANCES.set(stock.userId, new Map([
-                [stock.stockName as stocksAvailable,
-                    {
-                        balance:stock.balance,
-                        lockedBalance:0,
-                        isLocked: null
-                    }]
-            ]));
+        const parsedResult = JSON.parse(result) as spotFills;
+        const resolve = ordersResolve.get(parsedResult.orderId);
+        if(resolve != null){
+            resolve(parsedResult);
         }
     }
+    perpQueueReader();
+}
+
+/* 
+ * One queue runs for listening for spot fills
+ * and another for perp Positions 
+*/
+spotQueueReader();
+perpQueueReader();
+
+export const waitForPerpOrderCompletion = async (orderId:number):Promise<boolean> => {
+    const promise = new Promise<boolean>(res => {
+        positionsResolve.set(orderId,res);
+    });
+    return promise;
+}
+
+export const waitForCexOrderCompletition=(orderId: number):Promise<spotFills>=>{
+    const promise = new Promise<spotFills>(res => {
+        ordersResolve.set(orderId, res);
+    })
+    return promise;
 }

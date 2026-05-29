@@ -1,14 +1,15 @@
 {
-  "name": "@cex/common",
-  "version":"0.0.1",
-  "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
-  "dependencies": {
-    "zod": "^4.4.3"
-  }
+    "name": "@cex/common",
+    "version":"0.0.1",
+    "private": true,
+    "devDependencies": {
+        "@types/bun": "latest"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    },
+    "dependencies": {
+        "@cex/database":"workspace:*",
+        "zod": "^4.4.3"
+    }
 }

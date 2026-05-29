@@ -1,108 +1,135 @@
 import express from "express";
-import type { NextFunction,  Response, Request } from "express";
-import { BALANCES } from "../data";
-import {userCreateZod} from "@cex/common/zod";
-import { hashPassword,verifyPassword } from "../utils/hash";
+import type { NextFunction, Response, Request } from "express";
+import { userCreateZod } from "@cex/common/zod";
+import { hashPassword, verifyPassword } from "../utils/hash";
 import { getToken, verifyToken } from "../utils/token";
-import { stocksAvailable } from "@cex/common/schemas";
-import { prisma } from "../data/prisma";
+import { getMarkets, prisma } from "@cex/database";
+import { getINR_ID } from "@cex/common/variables";
 
 const authRoutes = express();
 authRoutes.use(express.json());
 
-// --- Auth ---
 authRoutes.post("/signup", async (req, res) => {
     const result = userCreateZod.safeParse(req.body);
-    if(!result.success){
+    if (!result.success) {
         res.status(400).json({
-            error:result.error.message
+            error: JSON.parse(result.error.message)
         })
         return;
     }
 
-    const {username,password} = result.data;
+    const { username, password } = result.data;
 
+    /* Check whether the username is taken or not. */
     const dbUser = await prisma.user.findFirst({
-        where:{
+        where: {
             username
         }
     })
 
-    if(dbUser){
+    if (dbUser) {
         res.status(400).json({
-            error:"Username taken"
+            error: "Username taken"
         })
         return;
     }
 
-    // Save user on the DB
+    /* Save User on DB */
     const hashedPassword = await hashPassword(password);
     const user = await prisma.user.create({
-        data:{
+        data: {
             username,
             hashedPassword,
         }
     })
 
-    for(const stock in stocksAvailable){
+    const markets = await getMarkets();
+
+    /* Add the balances for all the present markets */
+    for (const market of markets) {
         await prisma.user.update({
-            where:{
-                id:user.id
+            where: {
+                id: user.id
             },
-            data:{
-                stockBalances:{
-                    create:{
-                        stockName:stock,
-                        balance:0
+            data: {
+                marketBalances: {
+                    create: {
+                        market: {
+                            connect: {
+                                id: market.id
+                            }
+                        },
+                        mainBalance: 0,
+                        spotBalance: 0,
+                        perpBalance: 0
                     }
                 }
             }
         })
     }
 
-    const stockBalances = await prisma.stockBalance.findFirst({
-        where:{
-            userId:user.id,
-            stockName:stocksAvailable.INR
+    const INR_ID = await getINR_ID();
+
+    /* Add INR Balance 100 for each kinda price at signup */
+    await prisma.user.update({
+        where: {
+            id: user.id
+        },
+        data: {
+            marketBalances: {
+                create: {
+                    marketId: INR_ID,
+                    mainBalance: 100,
+                    perpBalance: 100,
+                    spotBalance: 100,
+                }
+            }
         }
     })
-    if(stockBalances == null){
-        res.status(500).json({
-            error:"Stock not found"
+
+    /* 
+     * Give 100 BTC at startup
+     * To do this we first gotta find ID for Bitcoin 
+    */
+    const bitcoin = await prisma.market.findFirst({
+        where: {
+            symbol: "BTC"
+        }
+    })
+    if (bitcoin == undefined) {
+        throw new Error("Bitcoin not found when creating a new user.")
+    }
+    const stockBalances = await prisma.marketBalance.findFirst({
+        where: {
+            userId: user.id,
+            marketId: bitcoin.id
+        }
+    })
+
+    if (stockBalances == null) {
+        res.status(500).send({
+            error: true,
+            message: "INR not found"
         })
         return;
     }
-    
-    await prisma.stockBalance.update({
-        where:{
+
+    await prisma.marketBalance.update({
+        where: {
             id: stockBalances.id,
         },
-        data:{
-            balance:20
+        data: {
+            mainBalance: 100,
+            spotBalance: 100,
+            perpBalance: 100
         }
     })
 
-    // Then create stock prices and add them to the user
-
-    BALANCES.set(user.id,new Map([
-        [stocksAvailable.BTC,{balance:0,lockedBalance:0,isLocked:null}],
-        [stocksAvailable.ETH,{balance:0,lockedBalance:0,isLocked:null}],
-        [stocksAvailable.SOL,{balance:0,lockedBalance:0,isLocked:null}],
-        [stocksAvailable.INR,{balance:20,lockedBalance:0,isLocked:null}],
-    ]));
-    // Give 20 INR at start for free
-    // BALANCES.set(userId,new Map());
-    // BALANCES.get(userId)?.set(stocksAvailable.INR,{
-    //     balance:20,
-    //     lockedBalance:0,
-    //     isLocked:null
-    // })
-
-    console.log(`User ${username} create with id ${user.id} balance ${BALANCES.get(user.id)}`)
+    console.log(`User ${username} create with id ${user.id}`)
 
     const token = getToken({
         username,
-        userId:user.id
+        userId: user.id
     })
 
     res.send({
@@ -112,43 +139,43 @@ authRoutes.post("/signup", async (req, res) => {
 });
 
 authRoutes.post("/login", async (req, res) => {
-    
+
     const result = userCreateZod.safeParse(req.body);
-    if(!result.success){
+    if (!result.success) {
         res.status(400).json({
-            error:result.error.message
+            error: result.error.message
         })
         return;
     }
 
-    const {username,password} = result.data;
+    const { username, password } = result.data;
 
-    // Verify user
-    const user = await  prisma.user.findFirst({
+    /* Verify User */
+    const user = await prisma.user.findFirst({
         where: {
-            username:username
+            username: username
         }
     })
 
-    if(user == null){
+    if (user == null) {
         res.status(500).json({
-            error:"User not found"
+            error: "User not found"
         })
         return;
     }
 
     const isPasswordOk = verifyPassword(password, user.hashedPassword);
-    if(!isPasswordOk){
+    if (!isPasswordOk) {
         res.status(400).json({
-            error:"Wrong password"
+            error: "Wrong password"
         })
     }
 
-    console.log(`User ${username} logged in with id ${user.id} balance ${BALANCES.get(user.id)}`)
+    console.log(`User ${username} logged in with id ${user.id}`)
 
     const token = getToken({
         username,
-        userId:user.id
+        userId: user.id
     })
 
     res.send({
@@ -157,26 +184,25 @@ authRoutes.post("/login", async (req, res) => {
 
 });
 
-export const authMiddleware = (req:Request,res:Response,next:NextFunction) => {
-    // Get userId and name from token
-    console.log("here now")
+export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
+    /* Get UserId and name from Token */
     const token = req.headers.authorization?.split(" ")[1];
-    if(!token){
+    if (!token) {
         res.status(401).json({
-            error:"Unauthorized"
+            error: "Unauthorized"
         })
         return;
     }
 
     const isTokenOk = verifyToken(token as string);
-    if(!isTokenOk){
+    if (!isTokenOk) {
         res.status(401).json({
-            error:"Unauthorized"
+            error: "Unauthorized"
         })
         return;
     }
 
-    const {username,userId} = isTokenOk;
+    const { username, userId } = isTokenOk;
     req.user = {
         username,
         userId

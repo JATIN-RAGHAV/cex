@@ -1,0 +1,76 @@
+generator client {
+    provider   = "prisma-client"
+    output     = "../generated/prisma"
+    engineType = "client"
+    runtime    = "bun"
+}
+
+// generator client_rust {
+//   provider = "cargo prisma"
+//   output   = "../generated/rust-client"
+// }
+
+datasource db {
+    provider = "postgresql"
+}
+
+model User {
+    id             Int      @id @default(autoincrement())
+    username       String   @unique
+    hashedPassword String
+    orders         Orders[]
+
+    marketBalances marketBalance[]
+
+    makerFills SpotFill[] @relation("Maker")
+    takerFills SpotFill[] @relation("Taker")
+}
+
+model Market {
+    id             Int             @id @default(autoincrement())
+    title          String
+    imageUrl       String
+    symbol         String           @unique
+    orders         Orders[]
+    marketBalances marketBalance[]
+}
+
+model Orders {
+    id       Int @id @default(autoincrement())
+    userId   Int
+    marketId Int
+
+    quantity  Int
+    price     Float
+    spotFills SpotFill[]
+
+    user   User   @relation(fields: [userId], references: [id])
+    market Market @relation(fields: [marketId], references: [id])
+}
+
+model marketBalance {
+    id          Int    @id @default(autoincrement())
+    marketId    Int
+    userId      Int
+
+    mainBalance Int
+    spotBalance Int
+    perpBalance Int
+
+    market      Market @relation(fields: [marketId], references: [id])
+    user        User   @relation(fields: [userId], references: [id])
+}
+
+model SpotFill {
+    id         Int    @id @default(autoincrement())
+    orderId    Int
+    makerId    Int
+    takerId    Int
+    marketName String
+    quantity   Int
+    price      Int
+
+    order Orders @relation(fields: [orderId], references: [id])
+    maker User   @relation("Maker", fields: [makerId], references: [id])
+    taker User   @relation("Taker", fields: [takerId], references: [id])
+}

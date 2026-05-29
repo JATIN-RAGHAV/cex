@@ -1,12 +1,12 @@
 import express from "express";
-import { STOCKS } from "../data";
 import { authMiddleware } from "./auth";
 import { handleOrder } from "../handlers/CexOrder";
 
 const orderRoutes = express();
 orderRoutes.use(express.json());
 
-orderRoutes.use(authMiddleware).post("/order",handleOrder);
+
+orderRoutes.post("/spot/order",authMiddleware,handleOrder);
 
 orderRoutes.delete("/order/:orderId", (req, res) => {
   // 1. find order, check ownership
@@ -31,7 +31,7 @@ orderRoutes.get("/fills/:symbol", (req, res) => {
 });
 
 orderRoutes.get("/stocks", (req, res) => {
-  res.json(STOCKS);
+    //
 });
 
 // --- User data ---

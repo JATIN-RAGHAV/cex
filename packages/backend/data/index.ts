@@ -1,44 +1,23 @@
-import { type Order,stocksAvailable } from "@cex/common/schemas";
-
-// balance for an individual stock
-export interface stockBalance{
-    balance: number;
-    lockedBalance: number;
-    isLocked: Promise<boolean> | null;
-}
-
-// Key is the name of the stock
-export type stocksBalance = Map<stocksAvailable,stockBalance>;
-
-export const STOCKS = new Map([
-    [stocksAvailable.BTC,{
-        id: 1,
+/* Default markets which should always exist. */
+export const defaultMarkets = {
+    "BTC": {
         title: "Bitcoin",
-    }],
-
-    [stocksAvailable.ETH,{
-        id: 2,
+        imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Bitcoin.svg/250px-Bitcoin.svg.png",
+        symbol: "BTC"
+    },
+    "ETH": {
         title: "Etherium",
-    }],
-
-    [stocksAvailable.SOL,{
-        id: 3,
+        imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Ethereum-icon-purple.svg/1280px-Ethereum-icon-purple.svg.png",
+        symbol: "ETH"
+    },
+    "SOL": {
         title: "Solana",
-    }],
-
-    [stocksAvailable.INR,{
-        id: 4,
+        imageUrl: "https://upload.wikimedia.org/wikipedia/en/b/b9/Solana_logo.png",
+        symbol: "SOL"
+    },
+    "INR": {
         title: "Indian Ruppia",
-    }]
-]);
-
-export const ORDERS:Map<Number,Order>= new Map(); // key is the price
-
-export const FILLS = [];
-// Key is userId
-export const BALANCES:Map<number,stocksBalance> = new Map(); // { userId: { INR: {available, locked}, AXIS: {available, locked}, ... } }
-export const ORDERBOOK = {
-  AXIS: { bids: {}, asks: {} },
-  HDFC: { bids: {}, asks: {} },
-  TATA: { bids: {}, asks: {} },
-};
+        imageUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRh5j5j1vQSU8H2wqxfm5ObGHx1Mt41jovVpw&s",
+        symbol: "INR"
+    }
+}

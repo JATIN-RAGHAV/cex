@@ -2,7 +2,7 @@
   "name": "cex",
   "workspaces": ["packages/*"],
   "scripts": {
-    "dev": "NODE_ENV=development bun run --env-file=.env.development --filter '*' dev"
+    "dev": "NODE_ENV=development bun run --env-file=.env.development --filter '*' dev 2>&1 | cat"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
