@@ -1,4 +1,5 @@
-import { type balances, type orderbookOrder,spotSide } from "@cex/common/schemas";
+import { type balances, type orderbookOrder } from "@cex/common/commonSchemas";
+import { spotSide } from "@cex/common/spotSchemas";
 import type { Market } from "@cex/database/generated/prisma/client";
 
 
@@ -7,11 +8,11 @@ export type orderBook = Map<
     number, {
         [spotSide.ASK]: Map<number, { /* Key is the Price */
             totalQuantity: number,
-            orders: orderbookOrder
+            orders: Set<orderbookOrder>
         }>,
         [spotSide.BID]: Map<number, { /* Key is the Price */
             totalQuantity: number,
-            orders: orderbookOrder
+            orders: Set<orderbookOrder>
         }>,
     }>;
 

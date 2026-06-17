@@ -1,5 +1,6 @@
 import * as z from "zod";
-import { orderType, spotSide } from "./schemas";
+import { orderType } from "./commonSchemas";
+import { spotSide } from "./spotSchemas";
 import { perpSide } from "@cex/database/generated/prisma/enums";
 
 export const userCreateZod = z.object({

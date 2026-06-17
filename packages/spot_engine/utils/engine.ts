@@ -1,8 +1,8 @@
-import type { spotFills } from "@cex/common/schemas";
-import { orderType as orderTypeEnum } from "@cex/common/schemas";
-import { spotSide as spotSideEnum } from "@cex/common/schemas";
+import type { spotFills } from "@cex/common/spotSchemas";
+import { orderType as orderTypeEnum } from "@cex/common/commonSchemas";
+import { spotSide as spotSideEnum} from "@cex/common/spotSchemas";
 import { BALANCES, marketPrices, ORDERBOOK } from "../data/data";
-import { updateUserBalanceAfterFill, worstAcceptableSpotPrice } from "@cex/common/utils";
+import { updateUserBalanceAfterFill, worstAcceptableSlippagePrice } from "@cex/common/utils";
 import type { spotLimitOrder, spotMarketOrder } from "@cex/common/zod";
 
 /* 
@@ -31,7 +31,7 @@ export const matchOrder = async (order: spotMarketOrder | spotLimitOrder | null)
     let price = marketPrices.get(marketId) || 0;
     if (order.orderType == orderTypeEnum.MARKET) {
         const { slippage } = order;
-        price = worstAcceptableSpotPrice(slippage, price, order.spotSide);
+        price = worstAcceptableSlippagePrice(slippage, price, order.spotSide);
     } else {
         price = order.price;
     }

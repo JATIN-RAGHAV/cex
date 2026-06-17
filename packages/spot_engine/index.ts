@@ -1,11 +1,13 @@
-import { type spotEngineCall, engineRequestType } from "@cex/common/schemas";
+import { engineRequestType } from "@cex/common/commonSchemas";
+import type { spotEngineCall } from "@cex/common/spotSchemas";
 import redisClient, { putOnFillsQueue } from "./data/redis";
 import { spot_order_queue } from "@cex/common/variables";
 import { validateCexOrder } from "./utils/cex";
-import type { spotFills } from "@cex/common/schemas";
+import type { spotFills } from "@cex/common/spotSchemas";
 import { matchOrder } from "./utils/engine";
 import { initSpotEngine } from "./utils/init";
-import { getPriceLimitOrMarket, updateUserBalanceAfterFill } from "@cex/common/utils";
+import { updateUserBalanceAfterFill } from "@cex/common/utils";
+import { getPriceLimitOrMarketSpot } from "@cex/common/utils";
 import { BALANCES, marketPrices } from "./data/data";
 import { printOrderBook } from "./utils/utils";
 
@@ -69,7 +71,7 @@ while (true) {
             /*
             * Update the Taker's Balance
             */
-            let price = getPriceLimitOrMarket(order,
+            let price = getPriceLimitOrMarketSpot(order,
             marketPrices.get(order.marketId) || 0);
             updateUserBalanceAfterFill(
                 request.userId,

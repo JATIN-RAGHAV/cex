@@ -1,4 +1,4 @@
-import type { balances } from "@cex/common/schemas";
+import { type balances } from "@cex/common/commonSchemas";
 import type { orderbook } from "../utils/schema";
 import type { Market } from "../../database/generated/prisma/client";
 

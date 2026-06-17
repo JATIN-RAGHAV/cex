@@ -63,11 +63,11 @@ export interface redisQueueItem {
 }
 
 /* This is what someone sitting on the orderbook looks like. */
-export type orderbookOrder = Set<{
+export type orderbookOrder = {
     userId: number,
     quantity: number,
     orderId: number
-}>;
+};
 
 export type functionResponse<T = undefined> = {
     error:true,

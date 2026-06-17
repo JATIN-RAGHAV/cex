@@ -265,4 +265,26 @@ const createSpotLimitOrder = z.object({
 # Perp Order workflow
 ## Backend -> Perp Engine -> Liquidation Engine -> Backend
 
-## 
+# Long and Short price Caps
+
+- Leverage is calculated as
+```javascript
+const leverage = (price * quantity) / margin;
+```
+- Higher the price higher the leverage.
+## Long
+- In case of **Long** the lower the price the better.
+- Therefore there is an upper limit to how high the Price can go.
+- And before sending the order to orderbook function, in the validation part, this leverage is being checked.
+- So we can just glide through the orderbook and keep making fills,
+- We stop making fills in only three cases :
+1. Either we have completed the quantity.
+2. No order left in orderbook.
+3. Best available price is higher then the entryPrice.
+
+## Short
+- In case of **SHORT** the higher the price the better.
+- Therefore there is not upper limit to how high the price can go at the time of fill making.
+- Thus the leverage for some order could be very high.
+- Therefore after each fill along with the 3 conditions which are being checked in **LONG**
+- So we gotta start at a price that is greater or equal to the give price, but is lower or equal to the price at which for the given quantity the resulting leverage would be lower or equal to the max allowed Leverage for that market.
