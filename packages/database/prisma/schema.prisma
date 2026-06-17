@@ -24,6 +24,7 @@ model User {
 
     makerFills SpotFill[] @relation("Maker")
     takerFills SpotFill[] @relation("Taker")
+    positions Position[]
 }
 
 model Market {
@@ -33,6 +34,8 @@ model Market {
     symbol         String           @unique
     orders         Orders[]
     marketBalances marketBalance[]
+    positions Position[]
+    MaxLeverage MaxLeverage?
 }
 
 model Orders {
@@ -73,4 +76,28 @@ model SpotFill {
     order Orders @relation(fields: [orderId], references: [id])
     maker User   @relation("Maker", fields: [makerId], references: [id])
     taker User   @relation("Taker", fields: [takerId], references: [id])
+}
+
+enum perpSide {
+    LONG
+    SHORT
+}
+
+model Position {
+    id         Int    @id @default(autoincrement())
+    marketId   Int
+    userId     Int 
+    quantity   Int
+    price      Int
+    side       perpSide
+
+    user       User @relation(fields: [userId],references:[id])
+    market     Market @relation(fields: [marketId], references:[id])
+}
+
+model MaxLeverage {
+    id         Int   @id @default(autoincrement())
+    marketId   Int   @unique
+    limit      Int
+    market Market @relation(fields:[marketId], references:[id])
 }

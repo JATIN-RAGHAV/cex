@@ -3,7 +3,7 @@ import { createSpotOrderZod } from "@cex/common/zod";
 import type { createSpotOrderResponse } from "@cex/common/schemas";
 import { cexOrderLoopback } from "../utils/cex";
 
-export const handleOrder = async (req:Request, res:Response) => {
+export const spotOrderHandler = async (req:Request, res:Response) => {
 
     /* Validate order schema */
     const result = createSpotOrderZod.safeParse(req.body);

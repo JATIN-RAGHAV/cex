@@ -1,18 +1,23 @@
 {
-  "name": "@cex/perp_engine",
-  "module": "index.ts",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
-  "dependencies": {
-    "@cex/common": "workspace:*",
-    "@cex/database": "workspace:*",
-    "@types/redis": "^4.0.11",
-    "redis": "^5.12.1"
-  }
+    "name": "@cex/perp_engine",
+    "module": "index.ts",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "NODE_ENV=development bun run index.ts",
+        "prod": "NODE_ENV=production bun run index.ts"
+    },
+    "dependencies": {
+        "@cex/common": "workspace:*",
+        "@cex/database": "workspace:*",
+        "@types/redis": "^4.0.11",
+        "dotenv": "^17.4.2",
+        "redis": "^5.12.1"
+    },
+    "devDependencies": {
+        "@types/bun": "latest"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    }
 }

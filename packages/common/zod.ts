@@ -1,5 +1,6 @@
 import * as z from "zod";
-import { orderType, perpSide, spotSide } from "./schemas";
+import { orderType, spotSide } from "./schemas";
+import { perpSide } from "@cex/database/generated/prisma/enums";
 
 export const userCreateZod = z.object({
     username: z.string().min(3, "has to min 3 characters").regex(/^[a-zA-Z0-9]+$/),
@@ -7,11 +8,18 @@ export const userCreateZod = z.object({
 });
 
 /* 
- *
  * Define Zod object for making Limit order and one for Market order
  * then create Zod Descriminated Union which does the validation for me
- *
 */
+
+/* 
+ * Two kinds of orderTypes exist here, one is the types that comes from the 
+ * Frontend which has to be validated by zod.
+ * Then there is the final Order type which is created after adding extra stuff
+ * in it. Like the orderId or created at time.
+*/
+
+/* Spot Order making types */
 
 const createSpotMarketOrder = z.object({
     orderType: z.literal(orderType.MARKET),
@@ -34,11 +42,7 @@ export const createSpotOrderZod = z.discriminatedUnion("orderType",[
     createSpotLimitOrder
 ])
 
-export const createMarketZod = z.object({
-    symbol: z.string().length(3),
-    title: z.string(),
-    imageUrl: z.string()
-})
+/* Spot Final order types. */
 
 export interface spotMarketOrder extends z.infer<typeof createSpotMarketOrder>{
     orderId: number;
@@ -52,16 +56,51 @@ export interface spotLimitOrder extends z.infer<typeof createSpotLimitOrder>{
     createdAt: string;
 }
 
-export type createSpotOrder = z.infer<typeof createSpotOrderZod>;
-
-export type createMarket = z.infer<typeof createMarketZod>;
-
-export const createPositionZod = z.object({
+/* Perp Order making types */
+export const createPerpLimitOrder = z.object({
+    orderType: z.literal(orderType.LIMIT),
     quantity: z.number(),
     price: z.number(),
-    market: z.string(),
-    orderSide: z.enum(perpSide),
-    ordertype: z.enum(orderType)
+    margin: z.number(),
+    marketId: z.number(),
+    perpSide: z.enum(perpSide)
 })
 
-export type createPosition = z.infer<typeof createPositionZod>;
+export const createPerpMarketOrder = z.object({
+    orderType: z.literal(orderType.MARKET),
+    slippage: z.number(),
+    quantity: z.number(),
+    margin: z.number(),
+    marketId: z.number(),
+    perpSide: z.enum(perpSide),
+})
+
+export const createPerpOrderZod = z.discriminatedUnion("orderType",[
+    createPerpLimitOrder,
+    createPerpMarketOrder
+])
+
+export interface perpLimitOrder extends z.infer<typeof createPerpLimitOrder>{
+    createdAt:string,
+    orderId:number,
+    userId:number,
+}
+
+export interface perpMarketOrder extends z.infer<typeof createPerpMarketOrder>{
+    createdAt:string,
+    orderId:number,
+    userId:number,
+}
+
+/* Perp Final order types. */
+export const createMarketZod = z.object({
+    symbol: z.string().length(3),
+    title: z.string(),
+    imageUrl: z.string()
+})
+
+
+export type createSpotOrder = z.infer<typeof createSpotOrderZod>;
+export type createPerpOrder = z.infer<typeof createPerpOrderZod>;
+
+export type createMarket = z.infer<typeof createMarketZod>;

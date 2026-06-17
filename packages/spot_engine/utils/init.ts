@@ -8,13 +8,11 @@ export const initSpotEngine = async() => {
     const initMarkets = await getMarkets();
     for(const market of initMarkets){
         MARKETS.set(market.id,market);
-    }
-
     /* Make some initial Market Prices */
-    console.log("finding market keys")
-    MARKETS.forEach(key => {
-        marketPrices.set(key.id,3);
-    })
+        marketPrices.set(market.id,3);
+    }
+    console.log("Loaded Markets");
+
 
     /* User Spot Balances */
     const users = await prisma.user.findMany({
@@ -33,6 +31,7 @@ export const initSpotEngine = async() => {
         }
         BALANCES.set(user.id,mp);
     }
+    console.log("Loaded Balances.");
 
     /* Setup Orderbook */
     for(const [market,_] of MARKETS){
@@ -41,6 +40,7 @@ export const initSpotEngine = async() => {
             [spotSide.BID]:new Map()
         });
     }
+    console.log("Initialised Orderbook.")
 
     /* Load env variables from global level */
     if(process.env.NODE_ENV == "development"){
@@ -52,4 +52,5 @@ export const initSpotEngine = async() => {
             path:"../../../.env.production"
         })
     }
+    console.log("Loaded Env Variables.")
 }

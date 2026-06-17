@@ -1,15 +1,9 @@
-import { type balances, type Order, spotSide } from "@cex/common/schemas";
+import { type balances, type orderbookOrder,spotSide } from "@cex/common/schemas";
 import type { Market } from "@cex/database/generated/prisma/client";
 
-/* This is what someone sitting on the orderbook looks like. */
-export type orderbookOrder = Set<{
-    userId: number,
-    quantity: number,
-    orderId: number
-}>;
 
 /* Top level key is the Market ID */
-export type orderBooks = Map<
+export type orderBook = Map<
     number, {
         [spotSide.ASK]: Map<number, { /* Key is the Price */
             totalQuantity: number,
@@ -32,7 +26,7 @@ export const marketPrices = new Map<number,number>();
 /* Key is the Market ID */
 export let MARKETS: Map<number, Market> = new Map();
 
-export const ORDERBOOK: orderBooks = new Map()
+export const ORDERBOOK: orderBook = new Map()
 
 export const initOrderBook = () => {
     for (const [market, _] of MARKETS) {
@@ -43,7 +37,7 @@ export const initOrderBook = () => {
     }
 }
 
-/* Key is the marketId */
-export const ORDERS: Map<Number, Order> = new Map();
+// /* Key is the marketId */
+// export const ORDERS: Map<Number, Order> = new Map();
 
 export const BALANCES: balances = new Map();

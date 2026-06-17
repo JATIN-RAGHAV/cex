@@ -3,6 +3,8 @@ import { createMarket } from "./utils";
 
 export const spot_order_queue = "OrderQueue";
 export const perp_order_queue = "PerpQueue";
+export const liquidation_engine_queue = "LiquidationEngineQueue";
+
 let INR_ID:number=-1;
 
 export async function getINR_ID() {

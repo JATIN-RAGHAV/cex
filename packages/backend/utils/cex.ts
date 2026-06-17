@@ -9,7 +9,6 @@ import { getRandomId } from "../utils/utils";
 export const cexOrderLoopback = async (userId: number, order: createSpotOrder): Promise<spotFills> => {
 
     const orderId = getRandomId(10);
-    console.log("orderId", orderId)
 
     let orderQueueItem: spotEngineCall = {
         userId,
@@ -30,14 +29,11 @@ export const cexOrderLoopback = async (userId: number, order: createSpotOrder): 
     };
 
     const fillPromise = waitForCexOrderCompletition(orderId);
-    console.log("Id Added to in memory map")
 
     /* Put on Queue */
     redisClient.lPush(spot_order_queue, JSON.stringify(orderQueueItem));
-    console.log("Request sent to the queue and awaiting response")
 
     /* Wait for the resposne to come back */
     const fill = await fillPromise;
-    console.log("Response received");
     return fill;
 }

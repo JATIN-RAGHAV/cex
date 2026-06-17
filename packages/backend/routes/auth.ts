@@ -207,6 +207,9 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction) 
         username,
         userId
     }
+
+    console.log("authorized",userId);
+
     next();
 }
 

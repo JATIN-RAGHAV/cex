@@ -25,6 +25,7 @@ export const initServer = async (app: Express) => {
             path: "../../../.env.production"
         });
     }
+    console.log("Loaded Env Variables.")
 
     /* Create Default markets which should exist already. */
     const dbMarkets = await prisma.market.findMany();
@@ -42,6 +43,7 @@ export const initServer = async (app: Express) => {
             })
         }
     })
+    console.log("Created default Markets.")
 
     /* Then simply startup the backend */
     app.listen(PORT, () => {

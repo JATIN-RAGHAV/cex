@@ -1,9 +1,11 @@
-import { type spotFills } from "@cex/common/schemas";
 import { orderCompleteQueueReader } from "../data/redis";
 import { perpFilledQueueName, spotFilledQueueName } from "./variables";
+import type { spotFills } from "@cex/common/spotSchemas";
+import type { positionResponse } from "@cex/common/perpSchemas";
+import type { functionResponse } from "@cex/common/commonSchemas";
 
-let ordersResolve = new Map<number,(value:spotFills) => void>();
-let positionsResolve = new Map<number,(value:boolean) => void>();
+let spotResolve = new Map<number,(value:functionResponse<spotFills>) => void>();
+let positionsResolve = new Map<number,(value:functionResponse<positionResponse>) => void>();
 
 /*
  * We need two seperate queue readers since the response for
@@ -15,11 +17,13 @@ const spotQueueReader = async () => {
     const result = await orderCompleteQueueReader.rPop(spotFilledQueueName);
     if(result != null){
         /* If result not null then we assume it has the type of spotFills */
-        const parsedResult = JSON.parse(result) as spotFills;
+        const parsedResult = JSON.parse(result) as functionResponse<spotFills>;
 
-        const resolve = ordersResolve.get(parsedResult.orderId);
-        if(resolve != null){
-            resolve(parsedResult);
+        if(parsedResult.error == false){
+            const resolve = spotResolve.get(parsedResult.response.orderId);
+            if(resolve != null){
+                resolve(parsedResult);
+            }
         }
     }
     spotQueueReader();
@@ -34,10 +38,12 @@ const perpQueueReader = async () => {
          * td: parse this with positions and fills for perps and return 
         */
 
-        const parsedResult = JSON.parse(result) as spotFills;
-        const resolve = ordersResolve.get(parsedResult.orderId);
-        if(resolve != null){
-            resolve(parsedResult);
+        const parsedResult = JSON.parse(result) as functionResponse<positionResponse>;
+        if(parsedResult.error == false){
+            const resolve = positionsResolve.get(parsedResult.response.orderId);
+            if(resolve != null){
+                resolve(parsedResult);
+            }
         }
     }
     perpQueueReader();
@@ -50,16 +56,14 @@ const perpQueueReader = async () => {
 spotQueueReader();
 perpQueueReader();
 
-export const waitForPerpOrderCompletion = async (orderId:number):Promise<boolean> => {
-    const promise = new Promise<boolean>(res => {
+export const waitForPerpOrderCompletion = (orderId:number):Promise<functionResponse<positionResponse>> => {
+    return new Promise<functionResponse<positionResponse>>(res => {
         positionsResolve.set(orderId,res);
     });
-    return promise;
 }
 
-export const waitForCexOrderCompletition=(orderId: number):Promise<spotFills>=>{
-    const promise = new Promise<spotFills>(res => {
-        ordersResolve.set(orderId, res);
+export const waitForCexOrderCompletition = (orderId: number):Promise<functionResponse<spotFills>>=>{
+    return new Promise<functionResponse<spotFills>>(res => {
+        spotResolve.set(orderId, res);
     })
-    return promise;
 }

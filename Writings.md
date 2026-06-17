@@ -1,5 +1,3 @@
-- [ ] [[Excalidraw/CEX|System Design]]
-
 # Balances
 - Main Balance
 - Spot Balance
@@ -36,6 +34,22 @@
 - Create new user
 - Cancel order ( doesn't send back a response )
 
+# Function format
+#### Input
+- It has to be well defined and concise.
+#### Output
+- It also has to be well defined and concise.
+- And should always have the following format.
+
+```javascript
+{
+	error:true,
+	response:string
+} | {
+	error:false,
+	response:actual_return_type
+}
+```
 
 # Perp Order workflow
 Request is sent to the backend
@@ -77,9 +91,8 @@ export interface position{
     stock:string
 }
 ```
-## These are stored only at two places
+## These are stored in User object
 1. With the user object, ( both in memory and in DB )
-2. In global list of positions
 ```typescript
 export interface positions {
     [perpSide.LONG]:position[],
@@ -188,3 +201,68 @@ export interface positions {
 2. Load Markets from DB
 3. Create Orderbook
 4. Load env variables from global level
+
+# Perp Order Input and output
+
+``` Typescript
+const createSpotMarketOrder = z.object({
+    orderType: z.literal(orderType.MARKET),
+    quantity: z.number(),
+    slippage: z.number().min(0).max(100),
+    marketId: z.number(),
+    spotSide: z.enum(spotSide),
+})
+
+const createSpotLimitOrder = z.object({
+    orderType: z.literal(orderType.LIMIT),
+    quantity: z.number(),
+    marketId: z.number(),
+    spotSide: z.enum(spotSide),
+    price: z.number(),
+})
+```
+
+### Output
+```typescript
+{
+	error:boolean,
+	position:{
+		quantity:number,
+		price:number,
+		market:number,
+		side:enum(LONG,SHORT)
+	}
+}
+```
+
+
+# Perp Types
+- There  are two possible variables which can chang..
+1. `Order Side` -> `LONG` **OR** `SHORT`
+2. `Order Type` -> `LIMIT` **OR** `MARKET`
+
+|        | LONG      | SHORT     |
+| ------ | --------- | --------- |
+| LIMIT  | ↓ is good | ↑ is good |
+| MARKET | ↓ is good | ↑ is good |
+
+### LONG
+- In case of a **LONG** a price that is equal or than the given price is good.
+- Since a lower entry price will yield better profits.
+- And there is not problem with the margin and stuff since we will make sure before the matching that the given margin and leverage are fine for the user.
+- That is the leverage is not too high and that the margin is within the available balance of the user.
+- And this would be done before the actual fills are formed, so we can just make the fills without any worries.
+
+### SHORT
+- In this too we are given a *Margin* and a *Price*, but the crazy part is that the a price that is either equal to the given price or a price that is higher then the given price is preferred here.
+- This is because if we enter a **SHORT** at a higher entry price then the profit is also gonna be high.
+- This though creates a problem, since the **MARGIN** is already fixed but the actual deal price is gonna be higher then what is entered, this causes the **LEVERAGE** to be higher.
+- This is fine, but the **LEVERAGE** also has an upper limit to it.
+- So what we do here is while we are making the fills in the orderbook, we will find the leverage for each fill made, and will keep making the fills till either the quantity is reached or the required leverage is just too high for the given market.
+- Each market has it's own Limit for the leverage.
+- And the leverage calculation is also gonna be cumulative, since we can't really divide the margin on per fill basis.
+
+# Perp Order workflow
+## Backend -> Perp Engine -> Liquidation Engine -> Backend
+
+## 

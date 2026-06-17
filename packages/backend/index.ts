@@ -1,12 +1,14 @@
 import  express  from "express";
 import authRoutes from "./routes/auth";
-import orderRoutes from "./routes";
+import spotRoutes from "./routes";
 import { initServer } from "./utils/init";
+import { perpRoutes } from "./routes/perps";
 
 const app = express();
 
 app.use(authRoutes);
-app.use(orderRoutes);
+app.use(spotRoutes);
+app.use(perpRoutes);
 
 initServer(app);
 

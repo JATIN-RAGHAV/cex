@@ -1,6 +1,7 @@
 import { prisma } from "@cex/database";
-import { orderType, perpSide, spotSide, type balances } from "./schemas";
-import type { spotLimitOrder, spotMarketOrder } from "./zod";
+import { orderType, spotSide, type balances } from "./schemas";
+import { perpSide } from "@cex/database/generated/prisma/enums";
+import type { perpLimitOrder, perpMarketOrder, spotLimitOrder, spotMarketOrder } from "./zod";
 import { getINR_ID } from "./variables";
 
 export const mapToString = (map: Map<any, any>): string => {
@@ -48,16 +49,24 @@ export const stringToMap = (str: string): Map<any, any> => {
     return objectToMap(JSON.parse(str));
 }
 
-export const worstAcceptableSpotPrice = (slippage: number, marketPrice: number, orderType: spotSide | perpSide) => {
-    /* For ASK the price is MarketPrice - 1% */
-    console.log(slippage,marketPrice,orderType);
-    if ([perpSide.LONG, spotSide.ASK].includes(orderType)) {
-        return marketPrice * (100 + slippage) / 100;
-    }
-    /* For BID the price is MarketPrice + 1% */
-    else {
-        console.log(marketPrice * ((100-slippage)/100));
+export const worstAcceptableSlippagePrice = (slippage: number, 
+    marketPrice: number,
+    orderType: spotSide | perpSide) => {
+    /* 
+     * In case of ASK, the seller doesn't wanna sell for too low.
+     * In case of SHORT, the position holder doens't wanna enter at too low price.
+     * So worst acceptage price for both is (marketPrice - slippage%).
+    */
+    if((orderType == spotSide.ASK) || (orderType == perpSide.SHORT)){
         return marketPrice * ((100 - slippage) / 100);
+    }
+    /* 
+     * In case of BID, the buyer doesn't wanna buy for too high.
+     * In case of LONG, the holder doesn't wanna enter at too high price.
+     * So worst acceptable price for both is (marketPrice + slippage%).
+     */
+    else {
+        return marketPrice * ((100 + slippage) / 100);
     }
 }
 
@@ -123,11 +132,19 @@ export const updateUserBalanceAfterFill = async (userId: number,
     return true;
 }
 
-export const getPriceLimitOrMarket = (order:spotMarketOrder | spotLimitOrder,marketPrice:number) => {
+export const getPriceLimitOrMarketSpot = (order:spotMarketOrder | spotLimitOrder,marketPrice:number) => {
     if(order.orderType == orderType.MARKET){
         const {slippage} = order;
-        console.log("slippage",slippage);
-        return worstAcceptableSpotPrice(slippage,marketPrice,order.spotSide);
+        return worstAcceptableSlippagePrice(slippage,marketPrice,order.spotSide);
+    }else{
+        return order.price;
+    }
+}
+
+export const getPriceLimitOrMarketPerp = (order:perpMarketOrder | perpLimitOrder, marketPrice:number) => {
+    if(order.orderType == orderType.MARKET){
+        const {slippage} = order;
+        return worstAcceptableSlippagePrice(slippage,marketPrice,order.perpSide);
     }else{
         return order.price;
     }
